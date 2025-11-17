@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>주소 검색 서비스</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+    <div class="container py-5">
+        <!-- 헤더 -->
+        <div class="text-center mb-5">
+            <h1 class="display-4 mb-3">
+                <i class="fas fa-home text-primary"></i>
+                주소 검색 서비스
+            </h1>
+            <p class="lead text-muted">간편하고 빠른 한국 주소 검색</p>
+        </div>
+
+        <div class="row justify-content-center">
+            <div class="col-lg-8">
+                <!-- 한국 주소 검색 -->
+                <div class="card mb-4 shadow">
+                    <div class="card-header bg-primary text-white">
+                        <h5 class="mb-0">
+                            <i class="fas fa-map-marker-alt me-2"></i>
+                            한국 주소 검색
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="input-group mb-3">
+                            <input type="text" 
+                                   class="form-control form-control-lg" 
+                                   id="korean-keyword" 
+                                   placeholder="예: 강남구, 테헤란로, 역삼동...">
+                            <button class="btn btn-primary btn-lg" 
+                                    type="button" 
+                                    id="korean-search-btn">
+                                <i class="fas fa-search me-2"></i>검색
+                            </button>
+                        </div>
+                        <div id="korean-results" class="d-none"></div>
+                    </div>
+                </div>
+
+                <!-- 영문 주소 검색 -->
+                <div class="card mb-4 shadow">
+                    <div class="card-header bg-success text-white">
+                        <h5 class="mb-0">
+                            <i class="fas fa-globe me-2"></i>
+                            영문 주소 검색
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="input-group mb-3">
+                            <input type="text" 
+                                   class="form-control form-control-lg" 
+                                   id="english-keyword" 
+                                   placeholder="예: Gangnam, Teheran, Yeoksam...">
+                            <button class="btn btn-success btn-lg" 
+                                    type="button" 
+                                    id="english-search-btn">
+                                <i class="fas fa-search me-2"></i>Search
+                            </button>
+                        </div>
+                        <div id="english-results" class="d-none"></div>
+                    </div>
+                </div>
+
+                <!-- API 정보 -->
+                <div class="card border-info">
+                    <div class="card-body text-center">
+                        <p class="mb-0">
+                            <i class="fas fa-code text-info me-2"></i>
+                            API 문서: <a href="/docs" target="_blank" class="text-decoration-none">Swagger UI</a>
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // 이벤트 리스너 등록
+        document.addEventListener('DOMContentLoaded', function() {
+            // 한국 주소 검색
+            document.getElementById('korean-search-btn').addEventListener('click', () => {
+                searchKorean();
+            });
+            document.getElementById('korean-keyword').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') searchKorean();
+            });
+
+            // 영문 주소 검색
+            document.getElementById('english-search-btn').addEventListener('click', () => {
+                searchEnglish();
+            });
+            document.getElementById('english-keyword').addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') searchEnglish();
+            });
+        });
+
+        // 한국 주소 검색
+        async function searchKorean() {
+            const keyword = document.getElementById('korean-keyword').value.trim();
+            if (!keyword) {
+                showMessage('korean-results', '검색어를 입력해주세요.', 'warning');
+                return;
+            }
+
+            const btn = document.getElementById('korean-search-btn');
+            setLoading(btn, true, '검색중...');
+
+            try {
+                const response = await fetch(`/api/korean/search?keyword=${encodeURIComponent(keyword)}`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    showResults('korean-results', data.addresses, data.total_count);
+                } else {
+                    showMessage('korean-results', '검색 결과가 없습니다.', 'info');
+                }
+            } catch (error) {
+                showMessage('korean-results', '검색 중 오류가 발생했습니다.', 'danger');
+            } finally {
+                setLoading(btn, false, '검색');
+            }
+        }
+
+        // 영문 주소 검색
+        async function searchEnglish() {
+            const keyword = document.getElementById('english-keyword').value.trim();
+            if (!keyword) {
+                showMessage('english-results', 'Please enter a keyword.', 'warning');
+                return;
+            }
+
+            const btn = document.getElementById('english-search-btn');
+            setLoading(btn, true, 'Searching...');
+
+            try {
+                const response = await fetch(`/api/english/search?keyword=${encodeURIComponent(keyword)}`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    showResults('english-results', data.addresses, data.total_count);
+                } else {
+                    showMessage('english-results', 'No results found.', 'info');
+                }
+            } catch (error) {
+                showMessage('english-results', 'An error occurred during search.', 'danger');
+            } finally {
+                setLoading(btn, false, 'Search');
+            }
+        }
+
+        // 로딩 상태 설정
+        function setLoading(button, isLoading, text) {
+            if (isLoading) {
+                button.disabled = true;
+                button.innerHTML = `<i class="fas fa-spinner fa-spin me-2"></i>${text}`;
+            } else {
+                button.disabled = false;
+                button.innerHTML = `<i class="fas fa-search me-2"></i>${text}`;
+            }
+        }
+
+        // 메시지 표시
+        function showMessage(containerId, message, type) {
+            const container = document.getElementById(containerId);
+            container.innerHTML = `
+                <div class="alert alert-${type}" role="alert">
+                    <i class="fas fa-info-circle me-2"></i>${message}
+                </div>
+            `;
+            container.classList.remove('d-none');
+        }
+
+        // 검색 결과 표시
+        function showResults(containerId, addresses, totalCount) {
+            const container = document.getElementById(containerId);
+            
+            if (!addresses || addresses.length === 0) {
+                showMessage(containerId, '검색 결과가 없습니다.', 'info');
+                return;
+            }
+
+            let html = `
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle me-2"></i>
+                    총 ${totalCount}개의 주소를 찾았습니다.
+                </div>
+            `;
+
+            addresses.forEach(address => {
+                html += `
+                    <div class="border rounded p-3 mb-2 bg-white">
+                        <div class="fw-bold text-primary mb-1">${address.full_address}</div>
+                        <div class="d-flex gap-2 flex-wrap">
+                            ${address.zipcode ? `<span class="badge bg-secondary">${address.zipcode}</span>` : ''}
+                            ${address.region ? `<span class="badge bg-light text-dark">${address.region}</span>` : ''}
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+            container.classList.remove('d-none');
+        }
+    </script>
+</body>
+</html>
